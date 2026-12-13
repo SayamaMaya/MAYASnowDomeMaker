@@ -1494,7 +1494,8 @@
         }
         // X (旧Twitter) 投稿画面を開く処理
         function openXShareIntent() {
-            const shareText = `#VTuberスノードームパレード\nオリジナルスノードームを作成しました！`;
+            const shareText = `#VTuberスノードームパレード\nオリジナルスノードームを作成しました！\n作成🈁➡︎ https://sayamamaya.github.io/MAYASnowDomeMaker/
+\nhttps://x.com/sayama_live/status/2132083127527088145?a=zV7K0h8udwcB-_5-4mM&s=61 `;
             const pageUrl = window.location.href.startsWith('http') ? window.location.href : '';
             const intentUrl = new URL('https://twitter.com/intent/tweet');
             intentUrl.searchParams.set('text', shareText);
