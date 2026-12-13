@@ -1,0 +1,2099 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>オリジナルスノードームメーカー | My Snowdome 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: M PLUS Rounded 1c -->
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Three.js & Addons -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 100%;
+            overflow-x: clip;
+        }
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            user-select: none;
+        }
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+        /* カラーピッカーの見た目調整 */
+        input[type="color"] {
+            -webkit-appearance: none;
+            border: none;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            padding: 0;
+            overflow: hidden;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+        input[type="color"]::-webkit-color-swatch {
+            border: none;
+            border-radius: 50%;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex flex-col lg:flex-row lg:items-start text-slate-700">
+    <!-- 左側（スマホでは上部）：3Dプレビューエリア -->
+    <div id="preview-wrapper" class="sticky top-0 z-30 w-full lg:w-1/2 h-[260px] sm:h-[300px] lg:h-[640px] flex flex-col bg-slate-950 transition-colors duration-300 shadow-md lg:shadow-none shrink-0">
+        <!-- ヘッダーロゴ -->
+        <div class="absolute top-3 left-3 sm:top-4 sm:left-4 z-10 flex items-center gap-2 glass-panel px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full shadow-sm">
+            <h1 class="font-bold text-slate-800 text-xs sm:text-sm tracking-tight">
+                オリジナルスノードームメーカー
+            </h1>
+        </div>
+        <!-- プレビュー背景色切り替えボタン（右上） -->
+        <div class="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 flex items-center gap-1.5 glass-panel px-2.5 py-1.5 rounded-full shadow-sm" title="プレビュー背景色を変更">
+            <button type="button" class="preview-bg-btn w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-slate-900 border border-slate-600 ring-2 ring-slate-900 transition transform hover:scale-110 cursor-pointer" data-bg="black" title="ブラック（雪が見やすい）"></button>
+            <button type="button" class="preview-bg-btn w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-gradient-to-br from-pink-100 to-indigo-100 border border-slate-300 ring-2 ring-transparent transition transform hover:scale-110 cursor-pointer" data-bg="pastel" title="パステル"></button>
+            <button type="button" class="preview-bg-btn w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-slate-500 border border-slate-300 ring-2 ring-transparent transition transform hover:scale-110 cursor-pointer" data-bg="gray" title="グレー"></button>
+            <button type="button" class="preview-bg-btn w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-white border border-slate-300 ring-2 ring-transparent transition transform hover:scale-110 cursor-pointer" data-bg="white" title="ホワイト"></button>
+        </div>
+        <!-- 中央下：操作ヒント -->
+        <div class="hidden sm:flex absolute bottom-4 left-1/2 -translate-x-1/2 z-10 glass-panel px-3 py-1.5 rounded-full text-xs text-slate-500 items-center gap-1.5 pointer-events-none whitespace-nowrap">
+            <i data-lucide="mouse" class="w-3.5 h-3.5"></i>
+            <span>タップでシェイク / ドラッグで回転 / スクロールで拡大</span>
+        </div>
+        <!-- 左下隅：サウンドON/OFFボタン -->
+        <button id="soundToggleBtn" class="absolute bottom-3 sm:bottom-4 left-3 sm:left-4 z-10 glass-panel hover:bg-white text-slate-700 p-2 sm:p-2.5 rounded-full shadow-md transition active:scale-95 cursor-pointer" title="効果音のON/OFF">
+            <i id="soundIcon" data-lucide="volume-2" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+        </button>
+        <!-- 右下隅：画角リセットボタン -->
+        <button id="resetCamBtn" class="absolute bottom-3 sm:bottom-4 right-3 sm:right-4 z-10 glass-panel hover:bg-white text-slate-700 p-2 sm:p-2.5 rounded-full shadow-md transition active:scale-95 cursor-pointer" title="正面の画角に戻す">
+            <i data-lucide="rotate-ccw" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+        </button>
+        <!-- 3Dキャンバスコンテナ（touch-noneでドラッグ時のページスクロール干渉を防止） -->
+        <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing touch-none select-none"></div>
+    </div>
+    <!-- 右側（スマホでは下部）：カスタマイズパネル -->
+    <div class="w-full lg:w-1/2 bg-slate-200 border-t lg:border-t-0 lg:border-l border-slate-300 p-3 sm:p-4 flex flex-col gap-3 z-20 shrink-0">
+        
+        <div class="space-y-3">
+            <!-- 1. オリジナル画像アップロード -->
+            <section class="bg-slate-100 p-3 rounded-2xl shadow-sm border border-slate-300/80">
+                <h2 class="font-bold text-slate-800 flex items-center gap-2 mb-2 text-xs sm:text-sm">
+                    <span class="bg-slate-200 text-slate-700 p-1 rounded-lg"><i data-lucide="image" class="w-3.5 h-3.5"></i></span>
+                    1. オリジナル画像を選ぶ（最大3枚）
+                </h2>
+                <!-- アクスタスロット選択タブ -->
+                <div class="grid grid-cols-3 gap-1 bg-slate-200/90 p-1 rounded-xl mb-2">
+                    <button type="button" class="stand-tab-btn py-1 px-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer" data-slot="0">
+                        アクスタ 1
+                    </button>
+                    <button type="button" class="stand-tab-btn py-1 px-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer" data-slot="1">
+                        アクスタ 2
+                    </button>
+                    <button type="button" class="stand-tab-btn py-1 px-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer" data-slot="2">
+                        アクスタ 3
+                    </button>
+                </div>
+                
+                <div class="flex gap-2">
+                    <label for="imageUpload" class="flex-1 flex flex-col items-center justify-center h-16 border border-dashed border-slate-400/80 rounded-xl cursor-pointer bg-slate-200/60 hover:bg-slate-200 transition group">
+                        <div class="flex flex-col items-center justify-center py-1 text-center px-2">
+                            <div class="flex items-center gap-1.5">
+                                <i data-lucide="upload-cloud" class="w-4 h-4 text-slate-600 group-hover:text-slate-900 transition"></i>
+                                <p id="uploadSlotTitle" class="text-xs font-bold text-slate-700">アクスタ 1 の画像を選択</p>
+                            </div>
+                            <p class="text-[10px] text-slate-500 mt-0.5">※自作イラストや撮影写真をご使用ください</p>
+                        </div>
+                        <input id="imageUpload" type="file" accept="image/*" class="hidden" />
+                    </label>
+                    <button type="button" id="removeStandBtn" class="hidden px-3 rounded-xl border border-slate-300 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold flex flex-col items-center justify-center gap-1 transition cursor-pointer" title="このアクスタを削除">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        <span>削除</span>
+                    </button>
+                </div>
+                <p class="text-[10px] text-slate-500 mt-1 leading-tight">
+                    ※著作権・肖像権保護のため、第三者のイラスト・公式画像・無断転載画像のアップロードはお控えください。
+                </p>
+                <!-- スタンド形状＆サイズ・位置調整 -->
+                <div class="mt-2 space-y-2 pt-2 border-t border-slate-200">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-0.5">アクリル形状</label>
+                            <select id="standShape" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 focus:outline-none focus:border-slate-500 font-medium text-slate-700">
+                                <option value="diecut">ダイカット (輪郭切り抜き)</option>
+                                <option value="rect">スクエア (長方形)</option>
+                                <option value="arch">アーチ型 (ドーム風)</option>
+                                <option value="circle">サークル (円形)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-center mb-0.5">
+                                <label class="text-[11px] font-bold text-slate-600">大きさ</label>
+                                <span id="standScaleVal" class="text-[10px] font-bold text-slate-600">1.00</span>
+                            </div>
+                            <input id="standScale" type="range" min="0.1" max="2.5" step="0.05" value="1.0" class="w-full accent-slate-800 mt-1 cursor-pointer">
+                        </div>
+                    </div>
+                    <!-- 位置・向き微調整スライダー -->
+                    <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 bg-slate-200/70 p-2 rounded-xl border border-slate-300/70">
+                        <div>
+                            <div class="flex justify-between items-center">
+                                <label class="text-[10px] font-bold text-slate-600">左右位置 (X)</label>
+                                <span id="standPosXVal" class="text-[10px] font-bold text-slate-500">0.00</span>
+                            </div>
+                            <input id="standPosX" type="range" min="-0.85" max="0.85" step="0.05" value="0" class="w-full accent-slate-800 cursor-pointer">
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-center">
+                                <label class="text-[10px] font-bold text-slate-600">前後位置 (Z)</label>
+                                <span id="standPosZVal" class="text-[10px] font-bold text-slate-500">0.00</span>
+                            </div>
+                            <input id="standPosZ" type="range" min="-0.75" max="0.75" step="0.05" value="0" class="w-full accent-slate-800 cursor-pointer">
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-center">
+                                <label class="text-[10px] font-bold text-slate-600">高さ (Y)</label>
+                                <span id="standPosYVal" class="text-[10px] font-bold text-slate-500">0.00</span>
+                            </div>
+                            <input id="standPosY" type="range" min="0.0" max="0.8" step="0.05" value="0" class="w-full accent-slate-800 cursor-pointer">
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-center">
+                                <label class="text-[10px] font-bold text-slate-600">向き (回転)</label>
+                                <span id="standRotYVal" class="text-[10px] font-bold text-slate-500">0°</span>
+                            </div>
+                            <input id="standRotY" type="range" min="-180" max="180" step="5" value="0" class="w-full accent-slate-800 cursor-pointer">
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- 2. 台座のデザイン -->
+            <section class="bg-slate-100 p-3 rounded-2xl shadow-sm border border-slate-300/80">
+                <h2 class="font-bold text-slate-800 flex items-center gap-2 mb-2 text-xs sm:text-sm">
+                    <span class="bg-slate-200 text-slate-700 p-1 rounded-lg"><i data-lucide="palette" class="w-3.5 h-3.5"></i></span>
+                    2. 台座のカラー＆文字入れ
+                </h2>
+                <!-- カラープリセット＆カラーピッカー -->
+                <div class="mb-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" class="color-preset w-6 h-6 rounded-full bg-[#ff6b9e] ring-2 ring-offset-1 ring-transparent hover:scale-110 transition cursor-pointer" data-color="#ff6b9e" title="ピンク"></button>
+                        <button type="button" class="color-preset w-6 h-6 rounded-full bg-[#ef4444] ring-2 ring-offset-1 ring-transparent hover:scale-110 transition cursor-pointer" data-color="#ef4444" title="レッド"></button>
+                        <button type="button" class="color-preset w-6 h-6 rounded-full bg-[#3b82f6] ring-2 ring-offset-1 ring-transparent hover:scale-110 transition cursor-pointer" data-color="#3b82f6" title="ブルー"></button>
+                        <button type="button" class="color-preset w-6 h-6 rounded-full bg-[#eab308] ring-2 ring-offset-1 ring-transparent hover:scale-110 transition cursor-pointer" data-color="#eab308" title="イエロー"></button>
+                        <button type="button" class="color-preset w-6 h-6 rounded-full bg-[#22c55e] ring-2 ring-offset-1 ring-transparent hover:scale-110 transition cursor-pointer" data-color="#22c55e" title="グリーン"></button>
+                        <button type="button" class="color-preset w-6 h-6 rounded-full bg-[#a855f7] ring-2 ring-offset-1 ring-transparent hover:scale-110 transition cursor-pointer" data-color="#a855f7" title="パープル"></button>
+                        <button type="button" class="color-preset w-6 h-6 rounded-full bg-[#f8fafc] border border-slate-400 ring-2 ring-offset-1 ring-transparent hover:scale-110 transition cursor-pointer" data-color="#f8fafc" title="ホワイト"></button>
+                        <button type="button" class="color-preset w-6 h-6 rounded-full bg-[#1e293b] ring-2 ring-offset-1 ring-transparent hover:scale-110 transition cursor-pointer" data-color="#1e293b" title="ブラック"></button>
+                        <div class="ml-auto flex items-center gap-1.5">
+                            <span class="text-[10px] text-slate-500">自由色</span>
+                            <input type="color" id="baseColorPicker" value="#ff6b9e" class="!w-6 !h-6">
+                        </div>
+                    </div>
+                </div>
+                <!-- プレート文字入力 -->
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="col-span-2">
+                        <label class="block text-[11px] font-bold text-slate-600 mb-0.5">ネームプレート文字</label>
+                        <input type="text" id="plateText" value="MY ORIGINAL" placeholder="タイトルや記念日など" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-slate-500 font-bold text-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-0.5">台座の質感</label>
+                        <select id="baseMaterial" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 focus:outline-none focus:border-slate-500 font-medium text-slate-700">
+                            <option value="glossy">ツヤツヤ陶器</option>
+                            <option value="metallic">メタリック</option>
+                            <option value="matte">マット質感</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+            <!-- 3. 舞い散るパーティクル選択 -->
+            <section class="bg-slate-100 p-3 rounded-2xl shadow-sm border border-slate-300/80">
+                <h2 class="font-bold text-slate-800 flex items-center gap-2 mb-2 text-xs sm:text-sm">
+                    <span class="bg-slate-200 text-slate-700 p-1 rounded-lg"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i></span>
+                    3. ドームの中の舞い散るモチーフ
+                </h2>
+                <div class="grid grid-cols-4 gap-1.5">
+                    <button type="button" class="particle-btn py-2 px-2 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-sm flex flex-col items-center justify-center gap-1 transition cursor-pointer" data-particle="snow">
+                        <i data-lucide="snowflake" class="w-4 h-4"></i>
+                        <span>雪</span>
+                    </button>
+                    <button type="button" class="particle-btn py-2 px-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 flex flex-col items-center justify-center gap-1 transition cursor-pointer" data-particle="heart">
+                        <i data-lucide="heart" class="w-4 h-4"></i>
+                        <span>ハート</span>
+                    </button>
+                    <button type="button" class="particle-btn py-2 px-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 flex flex-col items-center justify-center gap-1 transition cursor-pointer" data-particle="star">
+                        <i data-lucide="star" class="w-4 h-4"></i>
+                        <span>星</span>
+                    </button>
+                    <button type="button" class="particle-btn py-2 px-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 flex flex-col items-center justify-center gap-1 transition cursor-pointer" data-particle="sakura">
+                        <i data-lucide="flower-2" class="w-4 h-4"></i>
+                        <span>桜</span>
+                    </button>
+                </div>
+            </section>
+        </div>
+        <!-- 4. リスナー向け保存アクション -->
+        <div class="space-y-2 pt-1">
+            <button id="exportShortVideoBtn" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-sm flex items-center justify-center gap-2 transform transition active:scale-[0.98] cursor-pointer text-xs sm:text-sm">
+                <i data-lucide="video" class="w-4 h-4 shrink-0"></i>
+                <span>動画を保存</span>
+            </button>
+            <!-- サブメニュー（透過PNG / 3Dモデル） -->
+            <div class="flex items-center justify-center gap-4 pt-1 text-[11px] text-slate-500">
+                <button type="button" id="exportPngBtn" class="hover:text-slate-800 underline underline-offset-2 flex items-center gap-1 cursor-pointer transition">
+                    <i data-lucide="image-down" class="w-3 h-3"></i>
+                    <span>背景透過PNGを保存</span>
+                </button>
+                <span>•</span>
+                <button type="button" id="exportGlbBtn" class="hover:text-slate-800 underline underline-offset-2 flex items-center gap-1 cursor-pointer transition">
+                    <i data-lucide="box" class="w-3 h-3"></i>
+                    <span>3Dモデル(.GLB)</span>
+                </button>
+            </div>
+        </div>
+    </div>
+    <!-- X投稿案内モーダル -->
+    <div id="xShareModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-slate-200 text-slate-800 space-y-4 transform transition-all">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span id="xModalStatusBadge" class="bg-slate-100 text-slate-700 p-1.5 rounded-full border border-slate-200">
+                        <i data-lucide="film" class="w-4 h-4"></i>
+                    </span>
+                    <h3 id="xModalTitle" class="font-extrabold text-sm sm:text-base">動画が完成しました</h3>
+                </div>
+                <button type="button" id="closeXModalBtn" class="text-slate-400 hover:text-slate-700 p-1 rounded-full cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 space-y-2 text-xs leading-relaxed text-slate-600">
+                <p class="font-bold text-slate-800 flex items-center gap-1.5">
+                    <i data-lucide="share-2" class="w-3.5 h-3.5 text-slate-600"></i>
+                    <span>Xへの投稿手順（3ステップ）</span>
+                </p>
+                <ol class="list-decimal list-inside space-y-1">
+                    <li>下のボタンから動画を保存する</li>
+                    <li>Xを開いて投稿画面へ</li>
+                    <li>保存した動画をポスト</li>
+                </ol>
+                <div class="pt-1">
+                    <span class="inline-block bg-slate-200/80 text-slate-800 border border-slate-300 font-bold px-2.5 py-1 rounded-lg text-[11px]">
+                        #VTuberスノードームパレード
+                    </span>
+                </div>
+            </div>
+            <div class="space-y-2">
+                <button type="button" id="modalSaveVideoBtn" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 px-4 rounded-xl shadow-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer text-xs sm:text-sm">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>動画を端末に保存する</span>
+                </button>
+                <button type="button" id="modalOpenXBtn" class="w-full bg-slate-950 hover:bg-slate-900 text-white font-bold py-3 px-4 rounded-xl shadow-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer text-xs sm:text-sm">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path></svg>
+                    <span>Xの投稿画面を開く</span>
+                </button>
+            </div>
+        </div>
+    </div>
+    <!-- 通知トースト（alertの代わり） -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white px-5 py-3 rounded-full shadow-xl text-xs sm:text-sm font-bold flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300 transform -translate-y-4">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-slate-300"></i>
+        <span id="toastMsg">完了しました</span>
+    </div>
+    <script>
+        // アイコン初期化
+        lucide.createIcons();
+        // グローバル変数
+        let scene, camera, renderer, controls;
+        let snowdomeGroup, domeGlassMesh, baseMesh, plateMesh, oshiStandGroup, oshiMesh, standBorderMesh;
+        let particlesGroup;
+        let particleData = [];
+        let customParticleTexture = null;
+        let customParticleAspect = 1.0;
+        let shakeIntensity = 0;
+        let clock = new THREE.Clock();
+        let metalEnvMap = null;
+        let pendingShortVideo = null;
+        let audioCtx = null;
+        let isSoundEnabled = true;
+        let dragSoundNodes = null;
+        let isUserDraggingDome = false;
+
+        // ドラッグ連動によるドーム＆重力傾き用ステート
+        let targetGravity = new THREE.Vector3(0, -1, 0);
+        let currentGravity = new THREE.Vector3(0, -1, 0);
+        let targetDomeTilt = { x: 0, z: 0 };
+        let currentDomeTilt = { x: 0, z: 0 };
+        // 繊細な粉雪の「サラサラ」音（タップ・シェイク・動画用）
+        function playSnowdomeShakeSound(extraDest = null) {
+            if (!isSoundEnabled) return;
+            try {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContextClass) return;
+                if (!audioCtx || audioCtx.state === 'closed') {
+                    audioCtx = new AudioContextClass();
+                    dragSoundNodes = null;
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+
+                const sr = audioCtx.sampleRate;
+                const duration = 0.85;
+                const length = Math.floor(sr * duration);
+                const buffer = audioCtx.createBuffer(1, length, sr);
+                const data = buffer.getChannelData(0);
+
+                // ビーズのような硬いスパイクを避け、微細なパウダースノーが舞う滑らかなノイズを生成
+                let prev = 0;
+                for (let i = 0; i < length; i++) {
+                    const progress = i / length;
+                    // ふわっと立ち上がり、余韻を残して消えるサラサラエンベロープ
+                    const attack = Math.min(1.0, progress / 0.14);
+                    const decay = Math.pow(1.0 - progress, 2.1);
+                    const flutter = 0.85 + 0.15 * Math.sin(progress * Math.PI * 6);
+                    const env = attack * decay * flutter;
+
+                    const white = Math.random() * 2 - 1;
+                    // わずかに前後サンプルをブレンドして硬いクリック感を除去
+                    const softNoise = white * 0.65 + prev * 0.35;
+                    prev = white;
+
+                    data[i] = softNoise * env * 0.55;
+                }
+
+                const source = audioCtx.createBufferSource();
+                source.buffer = buffer;
+
+                const hp = audioCtx.createBiquadFilter();
+                hp.type = 'highpass';
+                hp.frequency.value = 4800;
+                hp.Q.value = 0.5;
+
+                const lp = audioCtx.createBiquadFilter();
+                lp.type = 'lowpass';
+                lp.frequency.value = 10200;
+                lp.Q.value = 0.5;
+
+                const airFilter = audioCtx.createBiquadFilter();
+                airFilter.type = 'peaking';
+                airFilter.frequency.value = 7200;
+                airFilter.Q.value = 0.7;
+                airFilter.gain.value = 2.0;
+
+                const masterGain = audioCtx.createGain();
+                const now = audioCtx.currentTime;
+                masterGain.gain.setValueAtTime(0.0001, now);
+                masterGain.gain.linearRampToValueAtTime(0.11, now + 0.08);
+                masterGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                source.connect(hp);
+                hp.connect(lp);
+                lp.connect(airFilter);
+                airFilter.connect(masterGain);
+                if (extraDest) {
+                    masterGain.connect(extraDest);
+                } else {
+                    masterGain.connect(audioCtx.destination);
+                }
+
+                source.start(now);
+            } catch (e) {
+                console.warn('Audio playback skipped:', e);
+            }
+        }
+
+        // ドラッグ中の連続的なサラサラ・液体ゆらぎ音の初期化
+        function ensureDragSoundNodes() {
+            if (!isSoundEnabled) return null;
+            try {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContextClass) return null;
+                if (!audioCtx || audioCtx.state === 'closed') {
+                    audioCtx = new AudioContextClass();
+                    dragSoundNodes = null;
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+                if (dragSoundNodes) return dragSoundNodes;
+
+                // 2秒のループ用微細粒子＋液体ゆらぎノイズバッファ
+                const sr = audioCtx.sampleRate;
+                const length = sr * 2;
+                const buffer = audioCtx.createBuffer(1, length, sr);
+                const data = buffer.getChannelData(0);
+
+                // 微細な雪粒の連続擦れ（ループ境界が滑らかになるよう一様分布）
+                for (let i = 0; i < length; i++) {
+                    const r = Math.random();
+                    if (r < 0.14) {
+                        data[i] = (Math.random() * 2 - 1) * 0.45;
+                    } else {
+                        data[i] = (Math.random() * 2 - 1) * 0.04;
+                    }
+                }
+
+                const source = audioCtx.createBufferSource();
+                source.buffer = buffer;
+                source.loop = true;
+
+                // 繊細な粉雪の擦れ帯域（元の音色に馴染む高域）
+                const snowBp = audioCtx.createBiquadFilter();
+                snowBp.type = 'bandpass';
+                snowBp.frequency.value = 9600;
+                snowBp.Q.value = 1.2;
+
+                // ドーム内の水のゆらぎ感（控えめな中低域）
+                const liquidBp = audioCtx.createBiquadFilter();
+                liquidBp.type = 'bandpass';
+                liquidBp.frequency.value = 520;
+                liquidBp.Q.value = 2.2;
+
+                const snowGain = audioCtx.createGain();
+                snowGain.gain.value = 0.85;
+
+                const liquidGain = audioCtx.createGain();
+                liquidGain.gain.value = 0.22;
+
+                const masterGain = audioCtx.createGain();
+                masterGain.gain.value = 0.0001;
+
+                source.connect(snowBp);
+                snowBp.connect(snowGain);
+                snowGain.connect(masterGain);
+
+                source.connect(liquidBp);
+                liquidBp.connect(liquidGain);
+                liquidGain.connect(masterGain);
+
+                masterGain.connect(audioCtx.destination);
+                source.start();
+
+                dragSoundNodes = { source, snowBp, liquidBp, masterGain };
+                return dragSoundNodes;
+            } catch (e) {
+                console.warn('Drag sound init skipped:', e);
+                return null;
+            }
+        }
+
+        // ドラッグ速度に応じて連続音の音量・質感をリアルタイム更新
+        function updateDragSound(speed) {
+            if (!isSoundEnabled) return;
+            const nodes = ensureDragSoundNodes();
+            if (!nodes || !audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            // 動きが止まっている時は無音へ、動かす速さに応じて滑らかに音量変化
+            const norm = Math.min(1.0, Math.max(0, (speed - 0.5) / 28));
+            const targetGain = norm > 0.01 ? Math.max(0.02, norm * 0.36) : 0.0001;
+
+            nodes.masterGain.gain.cancelScheduledValues(now);
+            nodes.masterGain.gain.setTargetAtTime(targetGain, now, 0.045);
+
+            // 動かす速さに応じてゆらぎの中心周波数をわずかに変化させる
+            nodes.liquidBp.frequency.setTargetAtTime(460 + norm * 320, now, 0.06);
+            nodes.snowBp.frequency.setTargetAtTime(8800 + norm * 2200, now, 0.06);
+        }
+
+        // ドラッグ終了時に連続音を自然にフェードアウト
+        function stopDragSound() {
+            if (!dragSoundNodes || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            dragSoundNodes.masterGain.gain.cancelScheduledValues(now);
+            dragSoundNodes.masterGain.gain.setTargetAtTime(0.0001, now, 0.06);
+        }
+        // アクスタスロット生成ヘルパー
+        function createDefaultStandSlot(defaultX = 0, defaultZ = 0) {
+            return {
+                texture: null,
+                uploadedImage: null,
+                imageAspect: 0.75,
+                bottomOffsetRatio: 0,
+                shape: 'diecut',
+                scale: 1.0,
+                posX: defaultX,
+                posY: 0.0,
+                posZ: defaultZ,
+                rotY: 0
+            };
+        }
+        // 画像下部の透明余白の割合を検出する関数（アクスタが宙に浮くのを防ぐ）
+        function detectBottomTransparentRatio(img) {
+            const maxDim = 256;
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const data = ctx.getImageData(0, 0, w, h).data;
+            for (let y = h - 1; y >= 0; y--) {
+                for (let x = 0; x < w; x++) {
+                    if (data[(y * w + x) * 4 + 3] > 20) {
+                        const emptyBottomPixels = (h - 1) - y;
+                        return emptyBottomPixels / h;
+                    }
+                }
+            }
+            return 0;
+        }
+        // 現在の設定ステート
+        const state = {
+            baseColor: '#ff6b9e',
+            plateText: 'MY ORIGINAL',
+            baseMaterial: 'glossy',
+            activeStandIndex: 0,
+            stands: [
+                createDefaultStandSlot(0, 0),
+                createDefaultStandSlot(-0.45, -0.2),
+                createDefaultStandSlot(0.45, -0.2)
+            ],
+            particleType: 'snow',
+            particleScale: 1.0,
+            bgTheme: 'black'
+        };
+        // トースト通知表示関数
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMsg');
+            toastMsg.textContent = message;
+            toast.classList.remove('opacity-0', '-translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', '-translate-y-4');
+            }, 3000);
+        }
+        // 透過画像からダイカット（フチ付き輪郭切り抜き）Shapeを生成する関数
+        function createDiecutShapeFromImage(img, width, height) {
+            const res = 128;
+            const canvas = document.createElement('canvas');
+            canvas.width = res;
+            canvas.height = res;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, res, res);
+            const data = ctx.getImageData(0, 0, res, res).data;
+            // アルファ値マスク作成
+            const mask = new Uint8Array(res * res);
+            let hasAlpha = false;
+            for (let i = 0; i < res * res; i++) {
+                if (data[i * 4 + 3] > 30) {
+                    mask[i] = 1;
+                } else {
+                    hasAlpha = true;
+                }
+            }
+            // 透過部分がない（通常の四角い写真など）場合は角丸四角形を返す
+            if (!hasAlpha) {
+                const w = width / 2;
+                const h = height;
+                const r = Math.min(0.08, w * 0.15, h * 0.15);
+                const s = new THREE.Shape();
+                s.moveTo(-w + r, 0);
+                s.lineTo(w - r, 0);
+                s.quadraticCurveTo(w, 0, w, r);
+                s.lineTo(w, h - r);
+                s.quadraticCurveTo(w, h, w - r, h);
+                s.lineTo(-w + r, h);
+                s.quadraticCurveTo(-w, h, -w, h - r);
+                s.lineTo(-w, r);
+                s.quadraticCurveTo(-w, 0, -w + r, 0);
+                return s;
+            }
+            // アクリル余白（フチ）を膨張処理（Dilation）で生成
+            const dilateRadius = 6;
+            const dilated = new Uint8Array(res * res);
+            for (let y = 0; y < res; y++) {
+                for (let x = 0; x < res; x++) {
+                    let found = 0;
+                    for (let dy = -dilateRadius; dy <= dilateRadius; dy++) {
+                        const ny = y + dy;
+                        if (ny < 0 || ny >= res) continue;
+                        for (let dx = -dilateRadius; dx <= dilateRadius; dx++) {
+                            if (dx * dx + dy * dy > dilateRadius * dilateRadius) continue;
+                            const nx = x + dx;
+                            if (nx < 0 || nx >= res) continue;
+                            if (mask[ny * res + nx]) {
+                                found = 1;
+                                break;
+                            }
+                        }
+                        if (found) break;
+                    }
+                    dilated[y * res + x] = found;
+                }
+            }
+            // 中心点（重心）を計算
+            let cx = 0, cy = 0, count = 0;
+            for (let y = 0; y < res; y++) {
+                for (let x = 0; x < res; x++) {
+                    if (dilated[y * res + x]) {
+                        cx += x;
+                        cy += y;
+                        count++;
+                    }
+                }
+            }
+            if (count === 0) {
+                cx = res / 2;
+                cy = res / 2;
+            } else {
+                cx /= count;
+                cy /= count;
+            }
+            // 放射状レイキャストで外周輪郭ポイントを抽出
+            const numAngles = 96;
+            const rawPoints = [];
+            const maxDist = res * 1.42;
+            for (let i = 0; i < numAngles; i++) {
+                const angle = (i / numAngles) * Math.PI * 2;
+                const cosA = Math.cos(angle);
+                const sinA = Math.sin(angle);
+                let hitDist = 4;
+                for (let d = maxDist; d >= 1; d -= 0.5) {
+                    const px = Math.round(cx + cosA * d);
+                    const py = Math.round(cy + sinA * d);
+                    if (px >= 0 && px < res && py >= 0 && py < res) {
+                        if (dilated[py * res + px]) {
+                            hitDist = d;
+                            break;
+                        }
+                    }
+                }
+                rawPoints.push({
+                    x: cx + cosA * hitDist,
+                    y: cy + sinA * hitDist
+                });
+            }
+            // 輪郭を滑らかにスムージング（移動平均）
+            const smoothPoints = [];
+            for (let i = 0; i < numAngles; i++) {
+                const pPrev = rawPoints[(i - 1 + numAngles) % numAngles];
+                const pCurr = rawPoints[i];
+                const pNext = rawPoints[(i + 1) % numAngles];
+                const sx = (pPrev.x + pCurr.x * 2 + pNext.x) / 4;
+                const sy = (pPrev.y + pCurr.y * 2 + pNext.y) / 4;
+                const normX = (sx / res - 0.5) * width;
+                const normY = Math.max(0, (1 - sy / res) * height);
+                smoothPoints.push(new THREE.Vector2(normX, normY));
+            }
+            // 底部を台座にしっかり接地させるため底辺を追加
+            const shape = new THREE.Shape();
+            shape.moveTo(smoothPoints[0].x, smoothPoints[0].y);
+            for (let i = 1; i < smoothPoints.length; i++) {
+                shape.lineTo(smoothPoints[i].x, smoothPoints[i].y);
+            }
+            shape.closePath();
+            return shape;
+        }
+        // ネームプレート用テクスチャ生成（北欧プロダクトデザイン風ミニマルタイポグラフィ）
+        function createPlateTexture(text, bgColor) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            const baseCol = new THREE.Color(bgColor || '#27272a');
+            const luminance = baseCol.r * 0.299 + baseCol.g * 0.587 + baseCol.b * 0.114;
+            const plateBg = baseCol.clone().multiplyScalar(luminance > 0.65 ? 0.92 : 0.78);
+            ctx.fillStyle = `#${plateBg.getHexString()}`;
+            ctx.fillRect(0, 0, 1024, 256);
+            const displayText = text || 'MY ORIGINAL';
+            const maxTextWidth = 860;
+            let fontSize = 62;
+            ctx.font = `700 ${fontSize}px "M PLUS Rounded 1c", sans-serif`;
+            let textWidth = ctx.measureText(displayText).width;
+            if (textWidth > maxTextWidth) {
+                fontSize = Math.max(26, Math.floor(fontSize * (maxTextWidth / textWidth)));
+                ctx.font = `700 ${fontSize}px "M PLUS Rounded 1c", sans-serif`;
+            }
+            ctx.fillStyle = luminance > 0.65 ? '#18181b' : '#f4f4f5';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(displayText, 512, 130);
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.encoding = THREE.sRGBEncoding;
+            tex.anisotropy = 4;
+            return tex;
+        }
+        // Three.js シーン初期化
+        function initThree() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            // カメラ設定
+            camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 100);
+            camera.position.set(0, 2.2, 7.2);
+            // レンダラー設定
+            renderer = new THREE.WebGLRenderer({
+                antialias: true,
+                alpha: true,
+                premultipliedAlpha: false,
+                preserveDrawingBuffer: true
+            });
+            renderer.setClearColor(0x000000, 0);
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            renderer.toneMapping = THREE.NoToneMapping;
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+            // メタリック質感専用の環境マップを生成（陶器・マットには適用しない）
+            try {
+                if (typeof THREE.RoomEnvironment === 'function' && typeof THREE.PMREMGenerator === 'function') {
+                    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+                    const envRT = pmremGenerator.fromScene(new THREE.RoomEnvironment(), 0.04);
+                    metalEnvMap = envRT.texture;
+                    pmremGenerator.dispose();
+                }
+            } catch (e) {
+                console.warn('Environment map skipped:', e);
+            }
+            // カメラコントロール
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.minDistance = 4;
+            controls.maxDistance = 12;
+            controls.maxPolarAngle = Math.PI / 2 + 0.15;
+            controls.target.set(0, 1.3, 0);
+            // ライティング設定
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+            scene.add(ambientLight);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+            dirLight.position.set(5, 8, 6);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+            const rimLight = new THREE.DirectionalLight(0xffd6e7, 0.6);
+            rimLight.position.set(-5, 4, -5);
+            scene.add(rimLight);
+            // スノードーム全体グループ
+            snowdomeGroup = new THREE.Group();
+            snowdomeGroup.name = "OshiSnowdome";
+            scene.add(snowdomeGroup);
+            // 各パーツの構築（初期状態は画像なし）
+            buildBase();
+            buildOshiStand();
+            buildParticles();
+            buildGlassDome();
+            // リサイズ対応
+            window.addEventListener('resize', onWindowResize);
+        }
+        // 1. 台座の構築（北欧プロダクトデザイン風ミニマルペデスタル）
+        function buildBase() {
+            if (baseMesh) {
+                snowdomeGroup.remove(baseMesh);
+            }
+            const baseGroup = new THREE.Group();
+            baseGroup.name = "SnowdomeBase";
+            let roughness = 0.48;
+            let metalness = 0.08;
+            let envMap = null;
+            if (state.baseMaterial === 'metallic') {
+                roughness = 0.28;
+                metalness = 0.62;
+                envMap = metalEnvMap;
+            } else if (state.baseMaterial === 'matte') {
+                roughness = 0.82;
+                metalness = 0.04;
+            }
+            const baseMat = new THREE.MeshStandardMaterial({
+                color: new THREE.Color(state.baseColor),
+                roughness: roughness,
+                metalness: metalness,
+                envMap: envMap
+            });
+            // 高さ0.92を維持した北欧ミニマルシルエット
+            const points = [
+                new THREE.Vector2(0.0, 0.0),
+                new THREE.Vector2(1.56, 0.0),
+                new THREE.Vector2(1.56, 0.12),
+                new THREE.Vector2(1.44, 0.20),
+                new THREE.Vector2(1.36, 0.76),
+                new THREE.Vector2(1.42, 0.86),
+                new THREE.Vector2(1.42, 0.92),
+                new THREE.Vector2(0.0, 0.92)
+            ];
+            const latheGeo = new THREE.LatheGeometry(points, 64);
+            const latheMesh = new THREE.Mesh(latheGeo, baseMat);
+            latheMesh.castShadow = true;
+            latheMesh.receiveShadow = true;
+            baseGroup.add(latheMesh);
+            // 繊細なブラッシュドシルバーのヘアラインリング（上部1本のみ）
+            const ringMat = new THREE.MeshStandardMaterial({
+                color: 0xd4d4d8,
+                roughness: 0.3,
+                metalness: 0.8,
+                envMap: metalEnvMap
+            });
+            const topRing = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.012, 16, 64), ringMat);
+            topRing.rotation.x = Math.PI / 2;
+            topRing.position.y = 0.89;
+            baseGroup.add(topRing);
+            // パウダースノーの雪面（ドーム底面）
+            const snowFloorGeo = new THREE.CylinderGeometry(1.33, 1.33, 0.04, 48);
+            const snowFloorMat = new THREE.MeshStandardMaterial({
+                color: 0xf4f4f5,
+                roughness: 0.85,
+                metalness: 0.0
+            });
+            const snowFloor = new THREE.Mesh(snowFloorGeo, snowFloorMat);
+            snowFloor.position.y = 0.92;
+            baseGroup.add(snowFloor);
+            // 正面ネームプレート（枠線なしのクリーンなタイポグラフィプレート）
+            const plateTex = createPlateTexture(state.plateText, state.baseColor);
+            const plateGeo = new THREE.CylinderGeometry(1.396, 1.454, 0.24, 32, 1, true, -Math.PI * 0.22, Math.PI * 0.44);
+            const plateMat = new THREE.MeshStandardMaterial({
+                map: plateTex,
+                roughness: 0.4,
+                metalness: 0.1,
+                side: THREE.DoubleSide
+            });
+            plateMesh = new THREE.Mesh(plateGeo, plateMat);
+            plateMesh.position.y = 0.48;
+            baseGroup.add(plateMesh);
+            baseMesh = baseGroup;
+            snowdomeGroup.add(baseMesh);
+        }
+        // 2. オリジナルアクリルスタンド風フィギュア構築（最大3枚・個別位置調整＆立体アクリル厚み付き）
+        function buildOshiStand() {
+            if (oshiStandGroup) {
+                snowdomeGroup.remove(oshiStandGroup);
+            }
+            oshiStandGroup = new THREE.Group();
+            oshiStandGroup.name = "OshiAcrylicStands";
+            oshiStandGroup.position.set(0, 0.92, 0);
+            const hasAnyImage = state.stands.some(s => s.texture !== null);
+            // 1枚も画像がセットされていない場合は中央に空の差し込み台座だけ表示
+            if (!hasAnyImage) {
+                const emptySlotGeo = new THREE.CylinderGeometry(0.48, 0.52, 0.08, 32);
+                const emptySlotMat = new THREE.MeshStandardMaterial({
+                    color: 0xffffff,
+                    transparent: true,
+                    opacity: 0.85,
+                    roughness: 0.15
+                });
+                const emptySlotMesh = new THREE.Mesh(emptySlotGeo, emptySlotMat);
+                emptySlotMesh.position.y = 0.04;
+                oshiStandGroup.add(emptySlotMesh);
+                snowdomeGroup.add(oshiStandGroup);
+                return;
+            }
+            // セットされている各アクスタを生成
+            state.stands.forEach((slot, idx) => {
+                if (!slot.texture) return;
+                const singleGroup = new THREE.Group();
+                singleGroup.name = `AcrylicStand_${idx + 1}`;
+                singleGroup.position.set(slot.posX, slot.posY, slot.posZ);
+                singleGroup.rotation.y = (slot.rotY * Math.PI) / 180;
+                const baseHeight = 1.65 * slot.scale;
+                let width = baseHeight * slot.imageAspect;
+                const maxWidth = 3.2 * Math.max(1.0, slot.scale);
+                if (width > maxWidth) {
+                    width = maxWidth;
+                }
+                const height = width / slot.imageAspect;
+                // ダイカット時は画像下部の透明余白分だけY座標を下げて台座に接地させる
+                const groundOffsetY = slot.shape === 'diecut' ? -(height * (slot.bottomOffsetRatio || 0)) : 0;
+                // 個別の差し込みミニ台座
+                const miniSlotRadius = Math.max(0.24, Math.min(0.48, width * 0.45));
+                const slotGeo = new THREE.CylinderGeometry(miniSlotRadius * 0.92, miniSlotRadius, 0.07, 32);
+                const slotMat = new THREE.MeshStandardMaterial({
+                    color: 0xffffff,
+                    transparent: true,
+                    opacity: 0.85,
+                    roughness: 0.15
+                });
+                const slotMesh = new THREE.Mesh(slotGeo, slotMat);
+                slotMesh.position.y = 0.035;
+                singleGroup.add(slotMesh);
+                let shape = new THREE.Shape();
+                let geo;
+                if (slot.shape === 'diecut' && slot.uploadedImage) {
+                    shape = createDiecutShapeFromImage(slot.uploadedImage, width, height);
+                    geo = new THREE.ShapeGeometry(shape);
+                    const w = width / 2;
+                    const pos = geo.attributes.position;
+                    const uv = geo.attributes.uv;
+                    for (let i = 0; i < pos.count; i++) {
+                        const x = pos.getX(i);
+                        const y = pos.getY(i);
+                        uv.setXY(i, (x + w) / (w * 2), y / height);
+                    }
+                } else if (slot.shape === 'circle') {
+                    const radius = Math.min(width, height) * 0.55;
+                    shape.absarc(0, radius, radius, 0, Math.PI * 2, false);
+                    geo = new THREE.CircleGeometry(radius, 48);
+                    geo.translate(0, radius, 0);
+                } else if (slot.shape === 'arch') {
+                    const w = width / 2;
+                    const h = height;
+                    const archH = Math.max(0, h - w);
+                    shape.moveTo(-w, 0);
+                    shape.lineTo(-w, archH);
+                    shape.absarc(0, archH, w, Math.PI, 0, true);
+                    shape.lineTo(w, 0);
+                    shape.closePath();
+                    geo = new THREE.ShapeGeometry(shape);
+                    const pos = geo.attributes.position;
+                    const uv = geo.attributes.uv;
+                    for (let i = 0; i < pos.count; i++) {
+                        const x = pos.getX(i);
+                        const y = pos.getY(i);
+                        uv.setXY(i, (x + w) / (w * 2), y / h);
+                    }
+                } else {
+                    const w = width / 2;
+                    const h = height;
+                    const r = Math.min(0.08, w * 0.15, h * 0.15);
+                    shape.moveTo(-w + r, 0);
+                    shape.lineTo(w - r, 0);
+                    shape.quadraticCurveTo(w, 0, w, r);
+                    shape.lineTo(w, h - r);
+                    shape.quadraticCurveTo(w, h, w - r, h);
+                    shape.lineTo(-w + r, h);
+                    shape.quadraticCurveTo(-w, h, -w, h - r);
+                    shape.lineTo(-w, r);
+                    shape.quadraticCurveTo(-w, 0, -w + r, 0);
+                    geo = new THREE.ShapeGeometry(shape);
+                    const pos = geo.attributes.position;
+                    const uv = geo.attributes.uv;
+                    for (let i = 0; i < pos.count; i++) {
+                        const x = pos.getX(i);
+                        const y = pos.getY(i);
+                        uv.setXY(i, (x + w) / (w * 2), y / h);
+                    }
+                }
+                // 立体アクリルプレートの「厚み側面フチ」を構築
+                const shapePoints = shape.extractPoints(48).shape;
+                const sidePositions = [];
+                const sideIndices = [];
+                const halfD = 0.028; // アクリルの厚み（0.056）
+                for (let i = 0; i < shapePoints.length; i++) {
+                    const pt = shapePoints[i];
+                    sidePositions.push(pt.x, pt.y, halfD);
+                    sidePositions.push(pt.x, pt.y, -halfD);
+                }
+                for (let i = 0; i < shapePoints.length; i++) {
+                    const next = (i + 1) % shapePoints.length;
+                    const a = i * 2;
+                    const b = i * 2 + 1;
+                    const c = next * 2;
+                    const d = next * 2 + 1;
+                    sideIndices.push(a, b, c);
+                    sideIndices.push(b, d, c);
+                }
+                const acrylicEdgeGeo = new THREE.BufferGeometry();
+                acrylicEdgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(sidePositions, 3));
+                acrylicEdgeGeo.setIndex(sideIndices);
+                acrylicEdgeGeo.computeVertexNormals();
+                const acrylicMat = new THREE.MeshStandardMaterial({
+                    color: 0xdbeafe,
+                    transparent: true,
+                    opacity: 0.55,
+                    roughness: 0.15,
+                    metalness: 0.1,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                });
+                const acrylicBlock = new THREE.Mesh(acrylicEdgeGeo, acrylicMat);
+                acrylicBlock.position.y = 0.05 + groundOffsetY;
+                acrylicBlock.renderOrder = 1;
+                singleGroup.add(acrylicBlock);
+                // 画像プリント面（アクリル厚みの前後にぴったり配置）
+                const frontMat = new THREE.MeshBasicMaterial({
+                    map: slot.texture,
+                    transparent: false,
+                    alphaTest: 0.1,
+                    side: THREE.FrontSide
+                });
+                const frontMesh = new THREE.Mesh(geo, frontMat);
+                frontMesh.position.set(0, 0.05 + groundOffsetY, halfD + 0.002);
+                frontMesh.renderOrder = 2;
+                singleGroup.add(frontMesh);
+                // 裏面はY軸180度回転＋X軸ミラー反転ジオメトリを使い、左右反転や輪郭ズレなしで裏側から正しく表示
+                const backGeo = geo.clone();
+                const backPos = backGeo.attributes.position;
+                for (let i = 0; i < backPos.count; i++) {
+                    backPos.setX(i, -backPos.getX(i));
+                }
+                backPos.needsUpdate = true;
+                backGeo.computeVertexNormals();
+                const backMat = new THREE.MeshBasicMaterial({
+                    map: slot.texture,
+                    transparent: false,
+                    alphaTest: 0.1,
+                    side: THREE.DoubleSide
+                });
+                const backMesh = new THREE.Mesh(backGeo, backMat);
+                backMesh.position.set(0, 0.05 + groundOffsetY, -(halfD + 0.002));
+                backMesh.rotation.y = Math.PI;
+                backMesh.renderOrder = 2;
+                singleGroup.add(backMesh);
+                oshiStandGroup.add(singleGroup);
+            });
+            snowdomeGroup.add(oshiStandGroup);
+        }
+        // 3. 舞い散るパーティクル（雪・ハート・星・桜・カスタム画像）の構築
+        function buildParticles() {
+            if (particlesGroup) {
+                snowdomeGroup.remove(particlesGroup);
+            }
+            particlesGroup = new THREE.Group();
+            particlesGroup.name = "SnowParticles";
+            particleData = [];
+            const count = 40;
+            const pScale = state.particleScale;
+            let geo, mat;
+            if (state.particleType === 'heart') {
+                // ハート形状
+                const x = 0, y = 0;
+                const heartShape = new THREE.Shape();
+                heartShape.moveTo(x + 0.025, y + 0.025);
+                heartShape.bezierCurveTo(x + 0.025, y + 0.025, x + 0.020, y, x, y);
+                heartShape.bezierCurveTo(x - 0.030, y, x - 0.030, y + 0.035, x - 0.030, y + 0.035);
+                heartShape.bezierCurveTo(x - 0.030, y + 0.055, x - 0.010, y + 0.077, x + 0.025, y + 0.095);
+                heartShape.bezierCurveTo(x + 0.060, y + 0.077, x + 0.080, y + 0.055, x + 0.080, y + 0.035);
+                heartShape.bezierCurveTo(x + 0.080, y + 0.035, x + 0.080, y, x + 0.050, y);
+                heartShape.bezierCurveTo(x + 0.035, y, x + 0.025, y + 0.025, x + 0.025, y + 0.025);
+                geo = new THREE.ShapeGeometry(heartShape);
+                geo.center();
+                geo.scale(0.85 * pScale, 0.85 * pScale, 0.85 * pScale);
+                mat = new THREE.MeshBasicMaterial({ color: 0xff69b4, side: THREE.DoubleSide });
+            } else if (state.particleType === 'star') {
+                // スター形状
+                const starShape = new THREE.Shape();
+                const spikes = 5, outerR = 0.055 * pScale, innerR = 0.025 * pScale;
+                for (let i = 0; i < spikes * 2; i++) {
+                    const r = i % 2 === 0 ? outerR : innerR;
+                    const angle = (i * Math.PI) / spikes;
+                    const sx = Math.cos(angle) * r;
+                    const sy = Math.sin(angle) * r;
+                    if (i === 0) starShape.moveTo(sx, sy);
+                    else starShape.lineTo(sx, sy);
+                }
+                starShape.closePath();
+                geo = new THREE.ShapeGeometry(starShape);
+                mat = new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide });
+            } else if (state.particleType === 'sakura') {
+                // 桜の花びら形状
+                const petalShape = new THREE.Shape();
+                petalShape.moveTo(0, -0.04 * pScale);
+                petalShape.quadraticCurveTo(0.035 * pScale, 0, 0.015 * pScale, 0.04 * pScale);
+                petalShape.lineTo(0, 0.025 * pScale);
+                petalShape.lineTo(-0.015 * pScale, 0.04 * pScale);
+                petalShape.quadraticCurveTo(-0.035 * pScale, 0, 0, -0.04 * pScale);
+                geo = new THREE.ShapeGeometry(petalShape);
+                mat = new THREE.MeshBasicMaterial({ color: 0xffb7c5, side: THREE.DoubleSide });
+            } else if (state.particleType === 'custom' && customParticleTexture) {
+                // カスタム画像パーティクル
+                const baseSize = 0.14 * pScale;
+                const w = customParticleAspect >= 1 ? baseSize : baseSize * customParticleAspect;
+                const h = customParticleAspect >= 1 ? baseSize / customParticleAspect : baseSize;
+                geo = new THREE.PlaneGeometry(w, h);
+                mat = new THREE.MeshBasicMaterial({
+                    map: customParticleTexture,
+                    transparent: true,
+                    alphaTest: 0.05,
+                    side: THREE.DoubleSide
+                });
+            } else {
+                // デフォルト：雪の結晶（小さな球体）
+                geo = new THREE.SphereGeometry(0.026 * pScale, 8, 8);
+                mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            }
+            const centerY = 1.95;
+            const maxR = 1.38;
+            for (let i = 0; i < count; i++) {
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.name = `Particle_${i}`;
+                // 球体内部にランダム配置（アクスタより手前 z > 0.15 には出にくくして視界を確保）
+                const u = Math.random();
+                const v = Math.random();
+                const theta = u * 2.0 * Math.PI;
+                const phi = Math.acos(2.0 * v - 1.0);
+                const r = Math.cbrt(Math.random()) * maxR;
+                const px = r * Math.sin(phi) * Math.cos(theta);
+                const py = centerY + r * Math.cos(phi);
+                let pz = r * Math.sin(phi) * Math.sin(theta);
+                if (pz > 0.15 && Math.random() < 0.78) {
+                    pz = -Math.abs(pz) * 0.85;
+                }
+                mesh.position.set(px, Math.max(1.0, py), pz);
+                mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+                particlesGroup.add(mesh);
+                particleData.push({
+                    mesh: mesh,
+                    speedY: 0.004 + Math.random() * 0.006,
+                    wobbleSpeed: 1.5 + Math.random() * 2.0,
+                    wobbleOffset: Math.random() * Math.PI * 2,
+                    rotSpeed: (Math.random() - 0.5) * 0.04,
+                    velX: 0,
+                    velY: 0,
+                    velZ: 0
+                });
+            }
+            snowdomeGroup.add(particlesGroup);
+        }
+        // 4. ガラスドームの構築
+        function buildGlassDome() {
+            if (domeGlassMesh) {
+                snowdomeGroup.remove(domeGlassMesh);
+            }
+            // 下部が少しカットされた球体
+            const domeGeo = new THREE.SphereGeometry(1.56, 48, 36, 0, Math.PI * 2, 0, Math.PI * 0.72);
+            const domeMat = new THREE.MeshPhysicalMaterial({
+                color: 0xe2e8f0,
+                transparent: true,
+                opacity: 0.14,
+                roughness: 0.06,
+                metalness: 0.04,
+                reflectivity: 0.95,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.05,
+                depthWrite: false
+            });
+            domeGlassMesh = new THREE.Mesh(domeGeo, domeMat);
+            domeGlassMesh.name = "GlassDome";
+            domeGlassMesh.position.y = 1.95;
+            domeGlassMesh.renderOrder = 3;
+            snowdomeGroup.add(domeGlassMesh);
+        }
+        // アニメーションループ
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsed = clock.getElapsedTime();
+            controls.update();
+
+            // ドラッグ中は傾き・重力ベクトルへ追従し、離すとゆっくり水平に戻る
+            if (!isUserDraggingDome) {
+                targetGravity.lerp(new THREE.Vector3(0, -1, 0), 0.04);
+                targetDomeTilt.x *= 0.92;
+                targetDomeTilt.z *= 0.92;
+            }
+            currentGravity.lerp(targetGravity, 0.12);
+            currentDomeTilt.x += (targetDomeTilt.x - currentDomeTilt.x) * 0.12;
+            currentDomeTilt.z += (targetDomeTilt.z - currentDomeTilt.z) * 0.12;
+
+            // シェイクアニメーション＋傾き追従処理
+            if (shakeIntensity > 0.001) {
+                snowdomeGroup.rotation.z = currentDomeTilt.z + Math.sin(elapsed * 38) * shakeIntensity * 0.22;
+                snowdomeGroup.rotation.x = currentDomeTilt.x + Math.cos(elapsed * 32) * shakeIntensity * 0.15;
+                snowdomeGroup.position.y = Math.abs(Math.sin(elapsed * 38)) * shakeIntensity * 0.18;
+                shakeIntensity *= 0.94; // 減衰
+            } else {
+                snowdomeGroup.rotation.z = currentDomeTilt.z;
+                snowdomeGroup.rotation.x = currentDomeTilt.x;
+                snowdomeGroup.position.y = 0;
+            }
+            // パーティクルの落下と舞い上がり（傾き重力対応）
+            const centerY = 1.95;
+            const maxRadius = 1.38;
+            const gx = currentGravity.x;
+            const gy = currentGravity.y;
+            const gz = currentGravity.z;
+
+            particleData.forEach(p => {
+                const m = p.mesh;
+                // シェイク時の吹き上がり速度適用
+                m.position.x += p.velX;
+                m.position.y += p.velY;
+                m.position.z += p.velZ;
+                p.velX *= 0.95;
+                p.velY *= 0.95;
+                p.velZ *= 0.95;
+
+                // 重力ベクトル方向への移動＋ゆらぎ
+                const fallSpeed = p.speedY * 1.15;
+                m.position.x += gx * fallSpeed + Math.sin(elapsed * p.wobbleSpeed + p.wobbleOffset) * 0.0022;
+                m.position.y += gy * fallSpeed;
+                m.position.z += gz * fallSpeed + Math.cos(elapsed * p.wobbleSpeed + p.wobbleOffset) * 0.0015;
+                m.rotation.x += p.rotSpeed;
+                m.rotation.y += p.rotSpeed;
+
+                // ドーム球体内部に収めるクランプ処理
+                const dx = m.position.x;
+                const dy = m.position.y - centerY;
+                const dz = m.position.z;
+                const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                if (dist > maxRadius) {
+                    const scale = maxRadius / dist;
+                    m.position.x = dx * scale;
+                    m.position.y = centerY + dy * scale;
+                    m.position.z = dz * scale;
+                }
+
+                // 重力方向の「底」に到達したら、重力の反対側（天井側）へループ再配置
+                const localX = m.position.x;
+                const localY = m.position.y - centerY;
+                const localZ = m.position.z;
+                // 重力方向への射影距離（正なら底側、負なら天井側）
+                const gravProj = localX * gx + localY * gy + localZ * gz;
+                // 通常の底面(y < 0.98)または重力方向の端に到達した場合
+                const hitFloor = (gy < -0.5 && m.position.y < 0.98) || (gravProj > maxRadius * 0.86);
+                if (hitFloor) {
+                    // 重力の逆ベクトル（上部）付近のランダムな位置に再出現
+                    const randU = (Math.random() - 0.5) * 1.5;
+                    const randV = (Math.random() - 0.5) * 1.5;
+                    // 重力ベクトルに直交する2軸を作る
+                    let upRef = Math.abs(gy) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+                    const tangent1 = new THREE.Vector3().crossVectors(currentGravity, upRef).normalize();
+                    const tangent2 = new THREE.Vector3().crossVectors(currentGravity, tangent1).normalize();
+
+                    const spawnPos = new THREE.Vector3(0, centerY, 0)
+                        .addScaledVector(currentGravity, -maxRadius * (0.65 + Math.random() * 0.28))
+                        .addScaledVector(tangent1, randU * 0.85)
+                        .addScaledVector(tangent2, randV * 0.85);
+
+                    // 球内に収める
+                    const sdx = spawnPos.x;
+                    const sdy = spawnPos.y - centerY;
+                    const sdz = spawnPos.z;
+                    const sdist = Math.sqrt(sdx * sdx + sdy * sdy + sdz * sdz);
+                    if (sdist > maxRadius * 0.95) {
+                        const sc = (maxRadius * 0.95) / sdist;
+                        spawnPos.x = sdx * sc;
+                        spawnPos.y = centerY + sdy * sc;
+                        spawnPos.z = sdz * sc;
+                    }
+                    if (spawnPos.y < 1.0) spawnPos.y = 1.02;
+
+                    m.position.copy(spawnPos);
+                }
+            });
+            renderer.render(scene, camera);
+        }
+        // ウィンドウリサイズ処理
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            if (!container) return;
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+        // スノードームを振るアクション
+        function triggerShake() {
+            shakeIntensity = 1.0;
+            playSnowdomeShakeSound();
+            particleData.forEach(p => {
+                // 現在の重力の逆方向＋ランダム方向へ舞い上がらせる
+                p.velX = (Math.random() - 0.5) * 0.08 - currentGravity.x * 0.05;
+                p.velY = (Math.random() - 0.3) * 0.06 - currentGravity.y * 0.06;
+                p.velZ = (Math.random() - 0.5) * 0.08 - currentGravity.z * 0.05;
+            });
+        }
+        // GLBファイルのエクスポート処理
+        function exportToGLB() {
+            const btn = document.getElementById('exportGlbBtn');
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i><span>作成中...</span>`;
+            lucide.createIcons();
+            btn.disabled = true;
+            setTimeout(() => {
+                try {
+                    const exporter = new THREE.GLTFExporter();
+                    
+                    // エクスポート用の一時調整（GLBビューアでガラス越しでもアクスタの色が鮮明に見えるよう透明度を高める）
+                    const origOpacity = domeGlassMesh.material.opacity;
+                    domeGlassMesh.material.opacity = 0.045;
+                    // パーティクルは常に除外するため一時的にグループから外す
+                    if (particlesGroup) {
+                        snowdomeGroup.remove(particlesGroup);
+                    }
+                    exporter.parse(
+                        snowdomeGroup,
+                        function (gltf) {
+                            // 元の状態に戻す
+                            domeGlassMesh.material.opacity = origOpacity;
+                            if (particlesGroup) {
+                                snowdomeGroup.add(particlesGroup);
+                            }
+                            const blob = new Blob([gltf], { type: 'application/octet-stream' });
+                            const url = URL.createObjectURL(blob);
+                            const link = document.createElement('a');
+                            link.style.display = 'none';
+                            link.href = url;
+                            const safeName = (state.plateText || 'oshi').replace(/[^a-zA-Z0-9_\-ぁ-んァ-ヶ一-龠]/g, '_');
+                            link.download = `snowdome_${safeName}.glb`;
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                            URL.revokeObjectURL(url);
+                            btn.innerHTML = originalHTML;
+                            lucide.createIcons();
+                            btn.disabled = false;
+                            showToast('GLBをダウンロードしました。');
+                        },
+                        {
+                            binary: true, // GLB（バイナリ形式）で出力
+                            animations: [],
+                            onlyVisible: false,
+                            embedImages: true
+                        }
+                    );
+                } catch (err) {
+                    console.error(err);
+                    // エラー時も念のためパーティクルを戻す
+                    if (particlesGroup && !snowdomeGroup.children.includes(particlesGroup)) {
+                        snowdomeGroup.add(particlesGroup);
+                    }
+                    btn.innerHTML = originalHTML;
+                    lucide.createIcons();
+                    btn.disabled = false;
+                    showToast('エラーが発生しました。もう一度お試しください。', true);
+                }
+            }, 150);
+        }
+        // 透過PNG画像のエクスポート処理（1200x1200・正面固定）
+        function exportToPNG() {
+            const btn = document.getElementById('exportPngBtn');
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i><span>作成中...</span>`;
+            lucide.createIcons();
+            btn.disabled = true;
+            setTimeout(() => {
+                let offRenderer = null;
+                try {
+                    const outSize = 1200;
+                    const renderSize = outSize * 2;
+                    offRenderer = new THREE.WebGLRenderer({
+                        antialias: true,
+                        alpha: true,
+                        premultipliedAlpha: false,
+                        preserveDrawingBuffer: true
+                    });
+                    offRenderer.setClearColor(0x000000, 0);
+                    offRenderer.setSize(renderSize, renderSize, false);
+                    offRenderer.setPixelRatio(1);
+                    offRenderer.outputEncoding = THREE.sRGBEncoding;
+                    offRenderer.toneMapping = THREE.NoToneMapping;
+                    offRenderer.shadowMap.enabled = true;
+                    offRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                    const frontCamera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+                    frontCamera.position.set(0, 1.75, 7.6);
+                    frontCamera.lookAt(0, 1.65, 0);
+                    offRenderer.render(scene, frontCamera);
+                    const outCanvas = document.createElement('canvas');
+                    outCanvas.width = outSize;
+                    outCanvas.height = outSize;
+                    const ctx = outCanvas.getContext('2d');
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(offRenderer.domElement, 0, 0, renderSize, renderSize, 0, 0, outSize, outSize);
+                    offRenderer.dispose();
+                    offRenderer = null;
+                    const safeName = (state.plateText || 'oshi').replace(/[^a-zA-Z0-9_\-ぁ-んァ-ヶ一-龠]/g, '_');
+                    const fileName = `snowdome_${safeName}_1200x1200.png`;
+                    outCanvas.toBlob((blob) => {
+                        if (blob) {
+                            const url = URL.createObjectURL(blob);
+                            const link = document.createElement('a');
+                            link.style.display = 'none';
+                            link.href = url;
+                            link.download = fileName;
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                            setTimeout(() => URL.revokeObjectURL(url), 1000);
+                            showToast('1200×1200の正面透過PNGを保存しました。');
+                        } else {
+                            showToast('PNGの生成に失敗しました。', true);
+                        }
+                        btn.innerHTML = originalHTML;
+                        lucide.createIcons();
+                        btn.disabled = false;
+                    }, 'image/png');
+                } catch (err) {
+                    console.error(err);
+                    if (offRenderer) {
+                        try { offRenderer.dispose(); } catch (_) {}
+                    }
+                    btn.innerHTML = originalHTML;
+                    lucide.createIcons();
+                    btn.disabled = false;
+                    showToast('PNG保存中にエラーが発生しました。', true);
+                }
+            }, 60);
+        }
+        // X (旧Twitter) 投稿画面を開く処理
+        function openXShareIntent() {
+            const shareText = `#VTuberスノードームパレード\nオリジナルスノードームを作成しました！`;
+            const pageUrl = window.location.href.startsWith('http') ? window.location.href : '';
+            const intentUrl = new URL('https://twitter.com/intent/tweet');
+            intentUrl.searchParams.set('text', shareText);
+            if (pageUrl) {
+                intentUrl.searchParams.set('url', pageUrl);
+            }
+            window.open(intentUrl.toString(), '_blank', 'noopener,noreferrer');
+        }
+        // リスナー向け動画（1080×1080スクエア・4秒回転ループ＋ウォーターマーク自動合成）出力処理
+        function exportShortVideo() {
+            const btn = document.getElementById('exportShortVideoBtn');
+            const originalHTML = btn.innerHTML;
+            btn.disabled = true;
+            const outW = 1080;
+            const outH = 1080;
+            const fps = 30;
+            const durationSec = 5.0;
+            const totalFrames = Math.round(fps * durationSec);
+            const outCanvas = document.createElement('canvas');
+            outCanvas.width = outW;
+            outCanvas.height = outH;
+            const ctx = outCanvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            const offRenderer = new THREE.WebGLRenderer({
+                antialias: true,
+                alpha: true,
+                premultipliedAlpha: false,
+                preserveDrawingBuffer: true
+            });
+            offRenderer.setClearColor(0x000000, 0);
+            offRenderer.setSize(outW, outH, false);
+            offRenderer.setPixelRatio(1);
+            offRenderer.outputEncoding = THREE.sRGBEncoding;
+            offRenderer.toneMapping = THREE.NoToneMapping;
+            const renderCamera = new THREE.PerspectiveCamera(40, outW / outH, 0.1, 100);
+            renderCamera.position.set(0, 1.85, 7.1);
+            renderCamera.lookAt(0, 1.65, 0);
+            // 背景のキラキラ星屑パーティクル（動画演出用）
+            const sparkles = Array.from({ length: 32 }, (_, i) => ({
+                x: ((i * 197) % 100) / 100 * outW,
+                y: ((i * 313) % 100) / 100 * outH,
+                r: 2.2 + (i % 3) * 1.5,
+                phase: i * 0.7
+            }));
+            const mimeCandidates = [
+                'video/mp4;codecs=avc1',
+                'video/mp4',
+                'video/webm;codecs=vp9',
+                'video/webm;codecs=vp8',
+                'video/webm'
+            ];
+            const supportedMime = mimeCandidates.find(m => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) || '';
+            const isMp4 = supportedMime.includes('mp4');
+            if (!supportedMime || !outCanvas.captureStream) {
+                offRenderer.dispose();
+                btn.innerHTML = originalHTML;
+                lucide.createIcons();
+                btn.disabled = false;
+                showToast('お使いのブラウザは動画録画に対応していません。', true);
+                return;
+            }
+            const stream = outCanvas.captureStream(fps);
+            // 音声トラックを録画ストリームに追加（4秒間途切れないよう無音キャリアを維持）
+            let audioDest = null;
+            let keepAliveOsc = null;
+            if (isSoundEnabled) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContextClass) {
+                        if (!audioCtx) audioCtx = new AudioContextClass();
+                        if (audioCtx.state === 'suspended') audioCtx.resume();
+                        audioDest = audioCtx.createMediaStreamDestination();
+                        audioDest.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+
+                        // シェイク音終了後も4.0秒間音声トラックが終了扱いにならないよう極小無音信号を流す
+                        keepAliveOsc = audioCtx.createOscillator();
+                        const silentGain = audioCtx.createGain();
+                        silentGain.gain.value = 0.00001;
+                        keepAliveOsc.connect(silentGain);
+                        silentGain.connect(audioDest);
+                        keepAliveOsc.start();
+                    }
+                } catch (e) {
+                    console.warn('Video audio track skipped:', e);
+                }
+            }
+            const recorder = new MediaRecorder(stream, {
+                mimeType: supportedMime,
+                videoBitsPerSecond: 40000000
+            });
+            const chunks = [];
+            recorder.ondataavailable = (e) => {
+                if (e.data && e.data.size > 0) chunks.push(e.data);
+            };
+            const isLightBg = state.bgTheme === 'white' || state.bgTheme === 'pastel';
+            const origDomeEnvMap = domeGlassMesh && domeGlassMesh.material ? domeGlassMesh.material.envMap : null;
+            const origDomeOpacity = domeGlassMesh && domeGlassMesh.material ? domeGlassMesh.material.opacity : null;
+            const origDomeColor = domeGlassMesh && domeGlassMesh.material ? domeGlassMesh.material.color.clone() : null;
+            if (domeGlassMesh && domeGlassMesh.material) {
+                domeGlassMesh.material.envMap = metalEnvMap;
+                domeGlassMesh.material.color.setHex(0xffffff);
+                domeGlassMesh.material.opacity = 0.24;
+                domeGlassMesh.material.needsUpdate = true;
+            }
+            function restoreDomeMaterial() {
+                if (domeGlassMesh && domeGlassMesh.material && origDomeOpacity !== null) {
+                    domeGlassMesh.material.envMap = origDomeEnvMap;
+                    domeGlassMesh.material.opacity = origDomeOpacity;
+                    if (origDomeColor) domeGlassMesh.material.color.copy(origDomeColor);
+                    domeGlassMesh.material.needsUpdate = true;
+                }
+            }
+            recorder.onstop = () => {
+                if (keepAliveOsc) {
+                    try { keepAliveOsc.stop(); } catch (_) {}
+                    try { keepAliveOsc.disconnect(); } catch (_) {}
+                    keepAliveOsc = null;
+                }
+                if (dragSoundNodes) {
+                    try {
+                        if (dragSoundNodes.source) dragSoundNodes.source.stop();
+                        if (dragSoundNodes.masterGain) dragSoundNodes.masterGain.disconnect();
+                    } catch (_) {}
+                    dragSoundNodes = null;
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+                restoreDomeMaterial();
+                offRenderer.dispose();
+                snowdomeGroup.rotation.set(0, 0, 0);
+                snowdomeGroup.position.y = 0;
+                const blob = new Blob(chunks, { type: supportedMime });
+                const url = URL.createObjectURL(blob);
+                const safeName = (state.plateText || 'oshi').replace(/[^a-zA-Z0-9_\-ぁ-んァ-ヶ一-龠]/g, '_');
+                const fileName = `snowdome_${safeName}_video.${isMp4 ? 'mp4' : 'webm'}`;
+                if (pendingShortVideo && pendingShortVideo.url) {
+                    URL.revokeObjectURL(pendingShortVideo.url);
+                }
+                pendingShortVideo = { url, fileName };
+                btn.innerHTML = originalHTML;
+                lucide.createIcons();
+                btn.disabled = false;
+
+                document.getElementById('xModalTitle').textContent = '動画が完成しました';
+                const badge = document.getElementById('xModalStatusBadge');
+                badge.innerHTML = '<i data-lucide="film" class="w-4 h-4"></i>';
+                const saveBtn = document.getElementById('modalSaveVideoBtn');
+                saveBtn.innerHTML = '<i data-lucide="download" class="w-4 h-4"></i><span>動画を端末に保存する</span>';
+                lucide.createIcons();
+
+                const modal = document.getElementById('xShareModal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            };
+
+            // 録画開始時に一度だけふわっと舞い上がらせる（不自然な途中カクつきを排除）
+            particleData.forEach(p => {
+                p.velX = (Math.random() - 0.5) * 0.04;
+                p.velY = 0.02 + Math.random() * 0.04;
+                p.velZ = (Math.random() - 0.5) * 0.04;
+            });
+            if (audioDest) {
+                playSnowdomeShakeSound(audioDest);
+            }
+
+            let lastElapsedSec = 0;
+
+            function drawFrameAtTime(elapsedSec) {
+                const dt = Math.max(0, elapsedSec - lastElapsedSec);
+                lastElapsedSec = elapsedSec;
+                const progress = Math.min(1.0, elapsedSec / durationSec);
+
+                ctx.save();
+                ctx.clearRect(0, 0, outW, outH);
+
+                // 1. 現在のプレビュー背景色に合わせたシンプルな単色背景
+                if (state.bgTheme === 'white') {
+                    ctx.fillStyle = '#ffffff';
+                } else if (state.bgTheme === 'pastel') {
+                    ctx.fillStyle = '#f5effd';
+                } else if (state.bgTheme === 'gray') {
+                    ctx.fillStyle = '#475569';
+                } else {
+                    ctx.fillStyle = '#020617';
+                }
+                ctx.fillRect(0, 0, outW, outH);
+
+                // 2. スノードーム全体を一定の穏やかな速度で滑らかに1回転
+                const prevRotX = snowdomeGroup.rotation.x;
+                const prevRotY = snowdomeGroup.rotation.y;
+                const prevRotZ = snowdomeGroup.rotation.z;
+                const prevPosY = snowdomeGroup.position.y;
+
+                snowdomeGroup.rotation.x = 0;
+                snowdomeGroup.rotation.z = 0;
+                snowdomeGroup.position.y = 0;
+                snowdomeGroup.rotation.y = progress * Math.PI * 2;
+
+                // 3. 雪・モチーフを実時間（dt）ベースで自然に落下・舞い上がりさせる
+                const centerY = 1.95;
+                const maxRadius = 1.38;
+                const timeScale = dt * 60;
+                particleData.forEach(p => {
+                    const m = p.mesh;
+                    m.position.x += p.velX * timeScale;
+                    m.position.y += p.velY * timeScale;
+                    m.position.z += p.velZ * timeScale;
+                    const damp = Math.pow(0.95, timeScale);
+                    p.velX *= damp;
+                    p.velY *= damp;
+                    p.velZ *= damp;
+
+                    m.position.y -= p.speedY * timeScale;
+                    m.position.x += Math.sin(elapsedSec * p.wobbleSpeed + p.wobbleOffset) * 0.0022 * timeScale;
+                    m.rotation.x += p.rotSpeed * timeScale;
+                    m.rotation.y += p.rotSpeed * timeScale;
+
+                    const dx = m.position.x;
+                    const dy = m.position.y - centerY;
+                    const dz = m.position.z;
+                    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                    if (dist > maxRadius) {
+                        const scale = maxRadius / dist;
+                        m.position.x = dx * scale;
+                        m.position.y = centerY + dy * scale;
+                        m.position.z = dz * scale;
+                    }
+                    if (m.position.y < 0.98) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const rad = Math.random() * 0.95;
+                        m.position.x = Math.cos(angle) * rad;
+                        let nextZ = Math.sin(angle) * rad;
+                        if (nextZ > 0.15 && Math.random() < 0.78) {
+                            nextZ = -Math.abs(nextZ) * 0.85;
+                        }
+                        m.position.z = nextZ;
+                        m.position.y = 2.8 + Math.random() * 0.4;
+                    }
+                });
+
+                offRenderer.clear();
+                offRenderer.render(scene, renderCamera);
+                snowdomeGroup.rotation.set(prevRotX, prevRotY, prevRotZ);
+                snowdomeGroup.position.y = prevPosY;
+
+                // 3Dスノードームを描画
+                ctx.drawImage(offRenderer.domElement, 0, 0, outW, outH);
+
+                // ウォーターマークを右下に描画
+                const wmText = '#VTuberスノードームパレード';
+                ctx.font = '700 22px "M PLUS Rounded 1c", sans-serif';
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'bottom';
+                ctx.fillStyle = isLightBg ? 'rgba(15, 23, 42, 0.35)' : 'rgba(248, 250, 252, 0.42)';
+                ctx.fillText(wmText, outW - 36, outH - 28);
+
+                ctx.restore();
+            }
+
+            // 実時間同期ループで正確に5.0秒録画
+            drawFrameAtTime(0);
+            try {
+                recorder.start();
+            } catch (e) {
+                if (keepAliveOsc) {
+                    try { keepAliveOsc.stop(); } catch (_) {}
+                    try { keepAliveOsc.disconnect(); } catch (_) {}
+                }
+                restoreDomeMaterial();
+                offRenderer.dispose();
+                btn.innerHTML = originalHTML;
+                lucide.createIcons();
+                btn.disabled = false;
+                showToast('動画の録画を開始できませんでした。', true);
+                return;
+            }
+            const startTime = performance.now();
+            let lastPct = -1;
+
+            function recordLoop(now) {
+                const elapsedSec = (now - startTime) / 1000;
+                if (elapsedSec >= durationSec) {
+                    drawFrameAtTime(durationSec);
+                    setTimeout(() => {
+                        if (recorder.state === 'recording') {
+                            recorder.stop();
+                        }
+                    }, 80);
+                    return;
+                }
+                const pct = Math.min(99, Math.round((elapsedSec / durationSec) * 100));
+                if (pct !== lastPct) {
+                    lastPct = pct;
+                    btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>動画作成中 ${pct}%</span>`;
+                    lucide.createIcons();
+                }
+                drawFrameAtTime(elapsedSec);
+                requestAnimationFrame(recordLoop);
+            }
+            requestAnimationFrame(recordLoop);
+        }
+        // UIイベントリスナー登録
+        function setupUIEvents() {
+            // アクスタタブ切り替え時のUI同期
+            function syncStandUI() {
+                const idx = state.activeStandIndex;
+                const slot = state.stands[idx];
+                document.querySelectorAll('.stand-tab-btn').forEach(btn => {
+                    const btnIdx = parseInt(btn.getAttribute('data-slot'), 10);
+                    const hasImg = state.stands[btnIdx].texture !== null;
+                    btn.textContent = `アクスタ ${btnIdx + 1}${hasImg ? ' ✓' : ''}`;
+                    if (btnIdx === idx) {
+                        btn.className = 'stand-tab-btn py-1.5 px-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+                    } else {
+                        btn.className = 'stand-tab-btn py-1.5 px-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-900 transition cursor-pointer';
+                    }
+                });
+                document.getElementById('uploadSlotTitle').textContent = `アクスタ ${idx + 1} の画像を選択`;
+                const removeBtn = document.getElementById('removeStandBtn');
+                if (slot.texture) {
+                    removeBtn.classList.remove('hidden');
+                } else {
+                    removeBtn.classList.add('hidden');
+                }
+                document.getElementById('standShape').value = slot.shape;
+                document.getElementById('standScale').value = slot.scale;
+                document.getElementById('standScaleVal').textContent = slot.scale.toFixed(2);
+                document.getElementById('standPosX').value = slot.posX;
+                document.getElementById('standPosXVal').textContent = slot.posX.toFixed(2);
+                document.getElementById('standPosZ').value = slot.posZ;
+                document.getElementById('standPosZVal').textContent = slot.posZ.toFixed(2);
+                document.getElementById('standPosY').value = slot.posY;
+                document.getElementById('standPosYVal').textContent = slot.posY.toFixed(2);
+                document.getElementById('standRotY').value = slot.rotY;
+                document.getElementById('standRotYVal').textContent = `${slot.rotY}°`;
+            }
+            // タブボタンクリック
+            document.querySelectorAll('.stand-tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.activeStandIndex = parseInt(btn.getAttribute('data-slot'), 10);
+                    syncStandUI();
+                });
+            });
+            // 画像アップロード
+            document.getElementById('imageUpload').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const targetIdx = state.activeStandIndex;
+                const reader = new FileReader();
+                reader.onload = function (event) {
+                    const img = new Image();
+                    img.onload = function () {
+                        const slot = state.stands[targetIdx];
+                        slot.imageAspect = img.width / img.height;
+                        slot.uploadedImage = img;
+                        slot.bottomOffsetRatio = detectBottomTransparentRatio(img);
+                        
+                        const tex = new THREE.Texture(img);
+                        tex.encoding = THREE.sRGBEncoding;
+                        tex.needsUpdate = true;
+                        slot.texture = tex;
+                        buildOshiStand();
+                        syncStandUI();
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+                e.target.value = '';
+            });
+            // アクスタ削除ボタン
+            document.getElementById('removeStandBtn').addEventListener('click', () => {
+                const idx = state.activeStandIndex;
+                const defaultX = idx === 0 ? 0 : (idx === 1 ? -0.45 : 0.45);
+                const defaultZ = idx === 0 ? 0 : -0.2;
+                state.stands[idx] = createDefaultStandSlot(defaultX, defaultZ);
+                buildOshiStand();
+                syncStandUI();
+            });
+            // アクリル形状変更
+            document.getElementById('standShape').addEventListener('change', (e) => {
+                state.stands[state.activeStandIndex].shape = e.target.value;
+                buildOshiStand();
+            });
+            // 画像サイズ変更
+            document.getElementById('standScale').addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                state.stands[state.activeStandIndex].scale = val;
+                document.getElementById('standScaleVal').textContent = val.toFixed(2);
+                buildOshiStand();
+            });
+            // 位置・向きスライダー
+            document.getElementById('standPosX').addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                state.stands[state.activeStandIndex].posX = val;
+                document.getElementById('standPosXVal').textContent = val.toFixed(2);
+                buildOshiStand();
+            });
+            document.getElementById('standPosZ').addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                state.stands[state.activeStandIndex].posZ = val;
+                document.getElementById('standPosZVal').textContent = val.toFixed(2);
+                buildOshiStand();
+            });
+            document.getElementById('standPosY').addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                state.stands[state.activeStandIndex].posY = val;
+                document.getElementById('standPosYVal').textContent = val.toFixed(2);
+                buildOshiStand();
+            });
+            document.getElementById('standRotY').addEventListener('input', (e) => {
+                const val = parseInt(e.target.value, 10);
+                state.stands[state.activeStandIndex].rotY = val;
+                document.getElementById('standRotYVal').textContent = `${val}°`;
+                buildOshiStand();
+            });
+            // 初期UI同期
+            syncStandUI();
+            // 推し色プリセットボタン
+            document.querySelectorAll('.color-preset').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const color = btn.getAttribute('data-color');
+                    state.baseColor = color;
+                    document.getElementById('baseColorPicker').value = color;
+                    buildBase();
+                });
+            });
+            // カラーピッカー自由選択
+            document.getElementById('baseColorPicker').addEventListener('input', (e) => {
+                state.baseColor = e.target.value;
+                buildBase();
+            });
+            // ネームプレート文字変更
+            document.getElementById('plateText').addEventListener('input', (e) => {
+                state.plateText = e.target.value;
+                buildBase();
+            });
+            // 台座の質感変更
+            document.getElementById('baseMaterial').addEventListener('change', (e) => {
+                state.baseMaterial = e.target.value;
+                buildBase();
+            });
+            // パーティクル（雪・ハート・星・桜）切り替えボタン
+            document.querySelectorAll('.particle-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const type = btn.getAttribute('data-particle');
+                    state.particleType = type;
+                    document.querySelectorAll('.particle-btn').forEach(b => {
+                        if (b.getAttribute('data-particle') === type) {
+                            b.className = 'particle-btn py-2 px-2 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-sm flex flex-col items-center justify-center gap-1 transition cursor-pointer';
+                        } else {
+                            b.className = 'particle-btn py-2 px-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 flex flex-col items-center justify-center gap-1 transition cursor-pointer';
+                        }
+                    });
+                    buildParticles();
+                    triggerShake();
+                });
+            });
+            // プレビュー背景色切り替えボタン（右上）
+            function applyPreviewBg(mode) {
+                state.bgTheme = mode;
+                const wrapper = document.getElementById('preview-wrapper');
+                wrapper.className = 'sticky top-0 z-30 w-full lg:w-1/2 h-[260px] sm:h-[300px] lg:h-[640px] flex flex-col transition-colors duration-300 shadow-md lg:shadow-none shrink-0 ';
+                
+                if (mode === 'black') {
+                    wrapper.classList.add('bg-slate-950');
+                } else if (mode === 'gray') {
+                    wrapper.classList.add('bg-slate-600');
+                } else if (mode === 'white') {
+                    wrapper.classList.add('bg-white');
+                } else {
+                    wrapper.classList.add('bg-gradient-to-br', 'from-pink-100', 'via-purple-100', 'to-indigo-100');
+                }
+                // ボタンの選択リング更新
+                document.querySelectorAll('.preview-bg-btn').forEach(btn => {
+                    if (btn.getAttribute('data-bg') === mode) {
+                        btn.classList.remove('ring-transparent');
+                        btn.classList.add('ring-slate-900');
+                    } else {
+                        btn.classList.remove('ring-slate-900');
+                        btn.classList.add('ring-transparent');
+                    }
+                });
+            }
+            document.querySelectorAll('.preview-bg-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    applyPreviewBg(btn.getAttribute('data-bg'));
+                });
+            });
+            // 3Dプレビューエリアのタップ（シェイク）＆ドラッグ（回転＋ドーム・重力傾き連動）
+            let pointerDownPos = { x: 0, y: 0 };
+            let lastPointerPos = { x: 0, y: 0 };
+            let dragIdleTimer = null;
+            const activePointers = new Set();
+            let wasMultiTouch = false;
+            renderer.domElement.style.touchAction = 'none';
+
+            renderer.domElement.addEventListener('pointerdown', (e) => {
+                activePointers.add(e.pointerId);
+                if (activePointers.size >= 2) {
+                    // ピンチ操作（拡大縮小）中はドラッグ音・傾き連動を停止
+                    wasMultiTouch = true;
+                    isUserDraggingDome = false;
+                    if (dragIdleTimer) clearTimeout(dragIdleTimer);
+                    stopDragSound();
+                    return;
+                }
+                wasMultiTouch = false;
+                pointerDownPos = { x: e.clientX, y: e.clientY };
+                lastPointerPos = { x: e.clientX, y: e.clientY };
+                isUserDraggingDome = true;
+                if (isSoundEnabled) {
+                    ensureDragSoundNodes();
+                }
+            });
+            window.addEventListener('pointermove', (e) => {
+                if (activePointers.size >= 2 || wasMultiTouch || !isUserDraggingDome) return;
+                const dx = e.clientX - lastPointerPos.x;
+                const dy = e.clientY - lastPointerPos.y;
+                lastPointerPos = { x: e.clientX, y: e.clientY };
+
+                // ドラッグの動きに合わせてドームを傾け、中の重力方向も連動させる
+                targetDomeTilt.z = Math.max(-0.65, Math.min(0.65, targetDomeTilt.z - dx * 0.0045));
+                targetDomeTilt.x = Math.max(-0.75, Math.min(0.75, targetDomeTilt.x + dy * 0.0045));
+
+                const gx = Math.sin(-targetDomeTilt.z);
+                const gz = Math.sin(targetDomeTilt.x);
+                const gy = -Math.cos(targetDomeTilt.z) * Math.cos(targetDomeTilt.x);
+                targetGravity.set(gx, gy, gz).normalize();
+
+                // ドラッグ速度に応じて中の雪をゆらし、連続サラサラ音をリアルタイム制御
+                const speed = Math.hypot(dx, dy);
+                updateDragSound(speed);
+
+                if (dragIdleTimer) clearTimeout(dragIdleTimer);
+                dragIdleTimer = setTimeout(() => {
+                    stopDragSound();
+                }, 90);
+
+                if (speed > 4) {
+                    particleData.forEach(p => {
+                        p.velX += (dx * 0.0006) + (Math.random() - 0.5) * 0.008;
+                        p.velY += Math.min(0.025, speed * 0.0005) + Math.random() * 0.008;
+                        p.velZ += (dy * 0.0006) + (Math.random() - 0.5) * 0.008;
+                    });
+                }
+            });
+            window.addEventListener('pointerup', (e) => {
+                activePointers.delete(e.pointerId);
+                if (activePointers.size > 0) {
+                    isUserDraggingDome = false;
+                    if (dragIdleTimer) clearTimeout(dragIdleTimer);
+                    stopDragSound();
+                    return;
+                }
+                if (wasMultiTouch) {
+                    wasMultiTouch = false;
+                    isUserDraggingDome = false;
+                    if (dragIdleTimer) clearTimeout(dragIdleTimer);
+                    stopDragSound();
+                    return;
+                }
+                if (!isUserDraggingDome) return;
+                isUserDraggingDome = false;
+                if (dragIdleTimer) clearTimeout(dragIdleTimer);
+                stopDragSound();
+                const totalDx = e.clientX - pointerDownPos.x;
+                const totalDy = e.clientY - pointerDownPos.y;
+                if (Math.hypot(totalDx, totalDy) < 6 && e.target === renderer.domElement) {
+                    triggerShake();
+                }
+            });
+            window.addEventListener('pointercancel', (e) => {
+                activePointers.delete(e.pointerId);
+                if (activePointers.size === 0) {
+                    wasMultiTouch = false;
+                }
+                isUserDraggingDome = false;
+                if (dragIdleTimer) clearTimeout(dragIdleTimer);
+                stopDragSound();
+            });
+            // サウンドON/OFF切り替えボタン
+            document.getElementById('soundToggleBtn').addEventListener('click', () => {
+                isSoundEnabled = !isSoundEnabled;
+                const btn = document.getElementById('soundToggleBtn');
+                btn.innerHTML = isSoundEnabled
+                    ? '<i data-lucide="volume-2" class="w-4 h-4 sm:w-5 sm:h-5"></i>'
+                    : '<i data-lucide="volume-x" class="w-4 h-4 sm:w-5 sm:h-5 text-slate-400"></i>';
+                lucide.createIcons();
+                if (isSoundEnabled) {
+                    playSnowdomeShakeSound();
+                } else {
+                    stopDragSound();
+                }
+            });
+
+            // カメラ画角リセットボタン
+            document.getElementById('resetCamBtn').addEventListener('click', () => {
+                camera.position.set(0, 2.2, 7.2);
+                controls.target.set(0, 1.3, 0);
+                targetDomeTilt.x = 0;
+                targetDomeTilt.z = 0;
+                targetGravity.set(0, -1, 0);
+                controls.update();
+            });
+
+            // 動画保存ボタン
+            document.getElementById('exportShortVideoBtn').addEventListener('click', exportShortVideo);
+            // X投稿案内モーダル内のボタン
+            document.getElementById('modalSaveVideoBtn').addEventListener('click', () => {
+                if (!pendingShortVideo || !pendingShortVideo.url) {
+                    showToast('保存できる動画データがありません。', true);
+                    return;
+                }
+                const link = document.createElement('a');
+                link.style.display = 'none';
+                link.href = pendingShortVideo.url;
+                link.download = pendingShortVideo.fileName;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                document.getElementById('xModalTitle').textContent = '保存操作を実行しました';
+                const badge = document.getElementById('xModalStatusBadge');
+                badge.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i>';
+                const saveBtn = document.getElementById('modalSaveVideoBtn');
+                saveBtn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i><span>もう一度保存する</span>';
+                lucide.createIcons();
+                showToast('動画のダウンロードを開始しました。');
+            });
+            document.getElementById('modalOpenXBtn').addEventListener('click', () => {
+                document.getElementById('xShareModal').classList.add('hidden');
+                document.getElementById('xShareModal').classList.remove('flex');
+                openXShareIntent();
+            });
+            document.getElementById('closeXModalBtn').addEventListener('click', () => {
+                document.getElementById('xShareModal').classList.add('hidden');
+                document.getElementById('xShareModal').classList.remove('flex');
+            });
+            // GLBダウンロードボタン（サブメニュー）
+            document.getElementById('exportGlbBtn').addEventListener('click', exportToGLB);
+            // 透過PNGダウンロードボタン（サブメニュー）
+            document.getElementById('exportPngBtn').addEventListener('click', exportToPNG);
+        }
+        // アプリケーション起動
+        window.onload = function () {
+            initThree();
+            setupUIEvents();
+            animate();
+        };
+    </script>
+</body>
+</html>
